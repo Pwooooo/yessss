@@ -1,0 +1,140 @@
+--[[
+	Aimbot with Versus Library GUI
+	Source: pwo.txt (run_on_actor wrapper, get_shoot_look hook)
+]]
+
+local CoreGui = game:GetService("CoreGui")
+
+local Library = loadstring(game:HttpGet("https://versusairlines.top/scripts/NewLibrary.lua"))()
+
+local Setup = Library:Setup({
+	Location = CoreGui,
+	OpenCloseLocation = "Top Center",
+})
+
+local aim = Setup:CreateSection("Aimbot")
+
+aim:createToggle({
+	Name = "Enabled",
+	Description = "Toggles the aimbot on and off.",
+	Flag = false,
+	flagName = "Aim Enabled",
+})
+
+aim:createSlider({
+	Name = "Radius",
+	Description = "Aim FOV radius on screen, in pixels.",
+	flagName = "Aim Radius",
+	value = 100,
+	minValue = 1,
+	maxValue = 400,
+})
+
+aim:createDropdown({
+	Name = "Target Mode",
+	Description = "custom_parts: head/torso/arms/legs | head_only: head only.",
+	flagName = "Target Mode",
+	Flag = { "custom_parts" },
+	List = { "custom_parts", "head_only" },
+})
+
+local VersusFlags = _G.VersusFlags or (getgenv and getgenv().VersusFlags)
+if not VersusFlags then
+	VersusFlags = Library.Flags
+	_G.VersusFlags = VersusFlags
+	if getgenv then
+		getgenv().VersusFlags = VersusFlags
+	end
+end
+
+run_on_actor(getactors()[1], [==[
+	local rs = game:GetService("ReplicatedStorage")
+	local input = game:GetService("UserInputService")
+	local world = game:GetService("Workspace")
+
+	local flags = _G.VersusFlags or (getgenv and getgenv().VersusFlags)
+	if not flags then
+		return
+	end
+
+	local gunClass = require(rs.Modules.Items.Item.Gun)
+	local oldLook = gunClass.get_shoot_look
+
+	local customParts = {
+		"head", "torso",
+		"shoulder1", "shoulder2",
+		"arm1", "arm2",
+		"hip1", "hip2",
+		"leg1", "leg2",
+	}
+
+	local function getPartList()
+		local mode = flags["Target Mode"]
+		if type(mode) == "table" then
+			mode = mode[1]
+		end
+		if mode == "head_only" then
+			return { "head" }
+		end
+		return customParts
+	end
+
+	local function pickAimPart()
+		local radius = flags["Aim Radius"] or 100
+		local radius_sq = radius * radius
+		local best, best_d2 = nil, math.huge
+		local mouse = input:GetMouseLocation()
+		local cam = world.CurrentCamera
+
+		local function consider(p)
+			if not p or not p:IsA("BasePart") then
+				return
+			end
+
+			local v2, ok = cam:WorldToViewportPoint(p.Position)
+			if not ok then
+				return
+			end
+
+			local dx = v2.X - mouse.X
+			local dy = v2.Y - mouse.Y
+			local d2 = dx * dx + dy * dy
+			if d2 <= radius_sq and d2 < best_d2 then
+				best = p
+				best_d2 = d2
+			end
+		end
+
+		local viewmodels = world:FindFirstChild("Viewmodels")
+		if viewmodels then
+			for _, vm in ipairs(viewmodels:GetChildren()) do
+				if vm.Name == "Viewmodel" then
+					local torso = vm:FindFirstChild("torso")
+					if not (torso and torso.Transparency == 1) then
+						for _, name in ipairs(getPartList()) do
+							consider(vm:FindFirstChild(name))
+						end
+					end
+				end
+			end
+		end
+
+		return best
+	end
+
+	gunClass.get_shoot_look = function(self)
+		local look = oldLook(self)
+		if not flags["Aim Enabled"] then
+			return look
+		end
+
+		local target = pickAimPart()
+		if not target then
+			return look
+		end
+
+		local origin = look.Position
+		local dir = (target.Position - origin).Unit
+		return CFrame.lookAt(origin, origin + dir)
+	end
+]==])
