@@ -12,6 +12,12 @@ local Setup = Library:Setup({
 	OpenCloseLocation = "Top Center",
 })
 
+game:GetService("UserInputService").InputBegan:Connect(function(input, gpe)
+	if not gpe and input.KeyCode == Enum.KeyCode.Insert and Library.UI and Library.UI.Frame then
+		Library.UI.Frame.Visible = not Library.UI.Frame.Visible
+	end
+end)
+
 local aim = Setup:CreateSection("Silent Aim")
 
 aim:createToggle({
