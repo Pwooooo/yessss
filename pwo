@@ -187,9 +187,9 @@ run_on_actor(getactors()[1], [==[
 			return d
 		end
 
-		while true do
-			task.wait(0.05)
+		local runService = game:GetService("RunService")
 
+		runService.RenderStepped:Connect(function()
 			local enabled = flags["ESP Enabled"] == true
 			local style = flags["ESP Style"]
 			if type(style) == "table" then
@@ -242,6 +242,6 @@ run_on_actor(getactors()[1], [==[
 					d.label.Visible = false
 				end
 			end
-		end
+		end)
 	end)
 ]==])
