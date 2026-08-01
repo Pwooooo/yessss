@@ -173,21 +173,40 @@ run_on_actor(getactors()[1], [==[
 		return best
 	end
 
+	local aimEnabled = false
+	local cachedTarget = nil
+
 	gunClass.get_shoot_look = function(self)
 		local look = oldLook(self)
-		if not flag("AimEnabled", false) then
-			return look
+		local t = cachedTarget
+		if aimEnabled and t then
+			local origin = look.Position
+			if (t - origin).Magnitude > 0.001 then
+				return CFrame.lookAt(origin, t)
+			end
 		end
-
-		local target = pickAimPart()
-		if not target then
-			return look
-		end
-
-		local origin = look.Position
-		local dir = (target.Position - origin).Unit
-		return CFrame.lookAt(origin, origin + dir)
+		return look
 	end
+
+	task.spawn(function()
+		local runService = game:GetService("RunService")
+		local conn = runService.RenderStepped:Connect(function()
+			if bridge:GetAttribute("Gen") ~= espGen then
+				aimEnabled = false
+				cachedTarget = nil
+				conn:Disconnect()
+				return
+			end
+
+			aimEnabled = flag("AimEnabled", false) == true
+			if aimEnabled then
+				local target = pickAimPart()
+				cachedTarget = target and target.Position
+			else
+				cachedTarget = nil
+			end
+		end)
+	end)
 
 	task.spawn(function()
 		if not Drawing then
