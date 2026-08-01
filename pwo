@@ -1,5 +1,5 @@
 --[[
-	Silent Aim with Versus Library GUI
+	Silent Aim + ESP with Versus Library GUI
 	Source: pwo.txt (run_on_actor wrapper, get_shoot_look hook)
 ]]
 
@@ -36,6 +36,23 @@ aim:createDropdown({
 	flagName = "Target Mode",
 	Flag = { "custom_parts" },
 	List = { "custom_parts", "head_only" },
+})
+
+local esp = Setup:CreateSection("ESP")
+
+esp:createToggle({
+	Name = "Enabled",
+	Description = "Draws boxes and distance labels on enemies.",
+	Flag = false,
+	flagName = "ESP Enabled",
+})
+
+esp:createDropdown({
+	Name = "Style",
+	Description = "Box: 2D box | Name: distance label | Box + Name: both.",
+	flagName = "ESP Style",
+	Flag = { "Box + Name" },
+	List = { "Box", "Name", "Box + Name" },
 })
 
 local VersusFlags = _G.VersusFlags or (getgenv and getgenv().VersusFlags)
@@ -122,7 +139,7 @@ run_on_actor(getactors()[1], [==[
 		return best
 	end
 
-	gunClass.get_shoot_look = function(self)
+		gunClass.get_shoot_look = function(self)
 		local look = oldLook(self)
 		if not flags["Aim Enabled"] then
 			return look
@@ -137,4 +154,87 @@ run_on_actor(getactors()[1], [==[
 		local dir = (target.Position - origin).Unit
 		return CFrame.lookAt(origin, origin + dir)
 	end
+
+	task.spawn(function()
+		if not Drawing then
+			return
+		end
+
+		local draws = {}
+
+		local function drawFor(vm)
+			local d = draws[vm]
+			if not d then
+				d = {
+					box = Drawing.new("Square"),
+					label = Drawing.new("Text"),
+				}
+				d.box.Thickness = 1
+				d.box.Filled = false
+				d.box.Color = Color3.fromRGB(255, 80, 80)
+				d.label.Size = 13
+				d.label.Center = true
+				d.label.Outline = true
+				d.label.Color = Color3.fromRGB(255, 255, 255)
+				draws[vm] = d
+			end
+			return d
+		end
+
+		while true do
+			task.wait(0.05)
+
+			local enabled = flags["ESP Enabled"] == true
+			local style = flags["ESP Style"]
+			if type(style) == "table" then
+				style = style[1]
+			end
+			local showBox = style == "Box" or style == "Box + Name"
+			local showLabel = style == "Name" or style == "Box + Name"
+
+			local cam = world.CurrentCamera
+			local viewmodels = world:FindFirstChild("Viewmodels")
+			local alive = {}
+
+			if enabled and cam and viewmodels then
+				for _, vm in ipairs(viewmodels:GetChildren()) do
+					if vm.Name == "Viewmodel" then
+						local torso = vm:FindFirstChild("torso")
+						local head = vm:FindFirstChild("head")
+						if torso and head and torso.Transparency ~= 1 then
+							local topPos, topOk = cam:WorldToViewportPoint(head.Position + Vector3.new(0, 1, 0))
+							local bottomPos, bottomOk = cam:WorldToViewportPoint(torso.Position - Vector3.new(0, 1.5, 0))
+							if topOk and bottomOk then
+								local d = drawFor(vm)
+								local h = (bottomPos.Y - topPos.Y) * 0.5
+								local w = h * 0.65
+
+								d.box.Visible = showBox
+								if showBox then
+									d.box.Position = Vector2.new(bottomPos.X - w / 2, topPos.Y)
+									d.box.Size = Vector2.new(w, h)
+								end
+
+								d.label.Visible = showLabel
+								if showLabel then
+									local dist = (torso.Position - cam.CFrame.Position).Magnitude
+									d.label.Text = string.format("%.0fm", dist)
+									d.label.Position = Vector2.new(bottomPos.X, topPos.Y - 16)
+								end
+
+								alive[vm] = true
+							end
+						end
+					end
+				end
+			end
+
+			for vm, d in pairs(draws) do
+				if not alive[vm] then
+					d.box.Visible = false
+					d.label.Visible = false
+				end
+			end
+		end
+	end)
 ]==])
