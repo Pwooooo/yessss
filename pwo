@@ -1,5 +1,5 @@
 --[[
-	Aimbot with Versus Library GUI
+	Silent Aim with Versus Library GUI
 	Source: pwo.txt (run_on_actor wrapper, get_shoot_look hook)
 ]]
 
@@ -12,11 +12,11 @@ local Setup = Library:Setup({
 	OpenCloseLocation = "Top Center",
 })
 
-local aim = Setup:CreateSection("Aimbot")
+local aim = Setup:CreateSection("Silent Aim")
 
 aim:createToggle({
 	Name = "Enabled",
-	Description = "Toggles the aimbot on and off.",
+	Description = "Toggles the silent aim on and off.",
 	Flag = false,
 	flagName = "Aim Enabled",
 })
