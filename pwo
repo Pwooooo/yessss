@@ -18,6 +18,22 @@ game:GetService("UserInputService").InputBegan:Connect(function(input, gpe)
 	end
 end)
 
+local flagBridge = CoreGui:FindFirstChild("VersusFlagBridge") or Instance.new("Configuration")
+if not flagBridge.Parent then
+	flagBridge.Name = "VersusFlagBridge"
+	flagBridge.Parent = CoreGui
+end
+
+local gen = (flagBridge:GetAttribute("Gen") or 0) + 1
+flagBridge:SetAttribute("Gen", gen)
+
+local function publish(flagName, value)
+	if type(value) == "table" then
+		value = value[1]
+	end
+	flagBridge:SetAttribute(flagName, value)
+end
+
 local aim = Setup:CreateSection("Silent Aim")
 
 aim:createToggle({
@@ -25,6 +41,9 @@ aim:createToggle({
 	Description = "Toggles the silent aim on and off.",
 	Flag = false,
 	flagName = "Aim Enabled",
+	Callback = function(v)
+		publish("AimEnabled", v)
+	end,
 })
 
 aim:createSlider({
@@ -34,6 +53,9 @@ aim:createSlider({
 	value = 100,
 	minValue = 1,
 	maxValue = 400,
+	Callback = function(v)
+		publish("AimRadius", v)
+	end,
 })
 
 aim:createDropdown({
@@ -42,6 +64,9 @@ aim:createDropdown({
 	flagName = "Target Mode",
 	Flag = { "custom_parts" },
 	List = { "custom_parts", "head_only" },
+	Callback = function(v)
+		publish("TargetMode", v)
+	end,
 })
 
 local esp = Setup:CreateSection("ESP")
@@ -51,6 +76,9 @@ esp:createToggle({
 	Description = "Draws boxes and distance labels on enemies.",
 	Flag = false,
 	flagName = "ESP Enabled",
+	Callback = function(v)
+		publish("ESPEnabled", v)
+	end,
 })
 
 esp:createDropdown({
@@ -59,28 +87,28 @@ esp:createDropdown({
 	flagName = "ESP Style",
 	Flag = { "Box + Name" },
 	List = { "Box", "Name", "Box + Name" },
+	Callback = function(v)
+		publish("ESPStyle", v)
+	end,
 })
-
-local VersusFlags = Library.Flags
-_G.VersusFlags = VersusFlags
-if getgenv then
-	getgenv().VersusFlags = VersusFlags
-end
-
-local espGeneration = (_G.VersusESPGen or 0) + 1
-_G.VersusESPGen = espGeneration
-if getgenv then
-	getgenv().VersusESPGen = espGeneration
-end
 
 run_on_actor(getactors()[1], [==[
 	local rs = game:GetService("ReplicatedStorage")
 	local input = game:GetService("UserInputService")
 	local world = game:GetService("Workspace")
 
-	local flags = _G.VersusFlags or (getgenv and getgenv().VersusFlags)
-	if not flags then
+	local bridge = game:GetService("CoreGui"):FindFirstChild("VersusFlagBridge")
+	if not bridge then
 		return
+	end
+	local espGen = bridge:GetAttribute("Gen")
+
+	local function flag(name, default)
+		local v = bridge:GetAttribute(name)
+		if v == nil then
+			return default
+		end
+		return v
 	end
 
 	local gunClass = require(rs.Modules.Items.Item.Gun)
@@ -95,10 +123,7 @@ run_on_actor(getactors()[1], [==[
 	}
 
 	local function getPartList()
-		local mode = flags["Target Mode"]
-		if type(mode) == "table" then
-			mode = mode[1]
-		end
+		local mode = flag("TargetMode", "custom_parts")
 		if mode == "head_only" then
 			return { "head" }
 		end
@@ -106,7 +131,7 @@ run_on_actor(getactors()[1], [==[
 	end
 
 	local function pickAimPart()
-		local radius = flags["Aim Radius"] or 100
+		local radius = flag("AimRadius", 100)
 		local radius_sq = radius * radius
 		local best, best_d2 = nil, math.huge
 		local mouse = input:GetMouseLocation()
@@ -148,9 +173,9 @@ run_on_actor(getactors()[1], [==[
 		return best
 	end
 
-		gunClass.get_shoot_look = function(self)
+	gunClass.get_shoot_look = function(self)
 		local look = oldLook(self)
-		if not flags["Aim Enabled"] then
+		if not flag("AimEnabled", false) then
 			return look
 		end
 
@@ -169,7 +194,6 @@ run_on_actor(getactors()[1], [==[
 			return
 		end
 
-		local espGen = _G.VersusESPGen
 		local draws = {}
 
 		local function drawFor(vm)
@@ -195,7 +219,7 @@ run_on_actor(getactors()[1], [==[
 		local conn = nil
 
 		conn = runService.RenderStepped:Connect(function()
-			if _G.VersusESPGen ~= espGen then
+			if bridge:GetAttribute("Gen") ~= espGen then
 				for _, d in pairs(draws) do
 					d.box:Remove()
 					d.label:Remove()
@@ -205,11 +229,8 @@ run_on_actor(getactors()[1], [==[
 				return
 			end
 
-			local enabled = flags["ESP Enabled"] == true
-			local style = flags["ESP Style"]
-			if type(style) == "table" then
-				style = style[1]
-			end
+			local enabled = flag("ESPEnabled", false)
+			local style = flag("ESPStyle", "Box + Name")
 			local showBox = style == "Box" or style == "Box + Name"
 			local showLabel = style == "Name" or style == "Box + Name"
 
