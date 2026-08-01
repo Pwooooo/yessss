@@ -201,13 +201,14 @@ run_on_actor(getactors()[1], [==[
 					if vm.Name == "Viewmodel" then
 						local torso = vm:FindFirstChild("torso")
 						local head = vm:FindFirstChild("head")
+						local leg = vm:FindFirstChild("leg1") or torso
 						if torso and head and torso.Transparency ~= 1 then
-							local topPos, topOk = cam:WorldToViewportPoint(head.Position + Vector3.new(0, 1, 0))
-							local bottomPos, bottomOk = cam:WorldToViewportPoint(torso.Position - Vector3.new(0, 1.5, 0))
+							local topPos, topOk = cam:WorldToViewportPoint(head.Position + Vector3.new(0, 1.5, 0))
+							local bottomPos, bottomOk = cam:WorldToViewportPoint(leg.Position - Vector3.new(0, 0.5, 0))
 							if topOk and bottomOk then
 								local d = drawFor(vm)
-								local h = (bottomPos.Y - topPos.Y) * 0.5
-								local w = h * 0.65
+								local h = bottomPos.Y - topPos.Y
+								local w = h * 0.6
 
 								d.box.Visible = showBox
 								if showBox then
